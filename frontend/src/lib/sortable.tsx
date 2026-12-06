@@ -187,7 +187,8 @@ export function useSortable({ ids, onReorder, disabled = false, axis = "grid", d
     const L = live.current;
     if (!L.drag) return;
     const sc = L.scroller;
-    if (sc) {
+    // 指针停在列表之外的目标上（例如翻页条的页码）时不滚动列表
+    if (sc && L.hover === null) {
       const r = sc.getBoundingClientRect();
       const before = L.axis === "x" ? sc.scrollLeft : sc.scrollTop;
       if (L.axis === "x") {

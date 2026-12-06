@@ -92,7 +92,7 @@ function ServerRow({ server, st, watched, interval, now, onOpen }: { server: Ser
   const live = watched && liveState(last, err, now, interval) === "live";
   return (
     <button type="button" onClick={onOpen} className="group flex items-center gap-3 rounded-xl border border-line bg-bg2/50 px-3 py-2.5 text-left transition-colors hover:border-line2 hover:bg-panel2">
-      <ServerAvatar name={server.name} size={32} />
+      <ServerAvatar name={server.name} avatar={server.avatar} size={32} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-[13px] font-medium">{server.name}</span>

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDown,
+  ArrowDownToLine,
   ArrowUp,
+  ArrowUpToLine,
   CircleCheck,
   CircleX,
   Copy,
@@ -56,6 +58,7 @@ import {
   Meter,
   Modal,
   PageHeader,
+  Pager,
   PasswordInput,
   Segmented,
   Select,
@@ -67,9 +70,15 @@ import {
   Textarea,
 } from "../components/ui";
 import { CopyText, KV, ServerAddr, ServerAvatar, useAddr, useMask, useScrub } from "../components/widgets";
+import { AvatarButton, AvatarPanel } from "../components/AvatarPicker";
 import { OpResultList } from "../components/QuickRun";
 import { emptyProxy, noProxy, ProxyFields, proxyFormOf, proxyInputOf, proxyText, type ProxyForm } from "../components/RouteDialog";
 import { LiveChart, niceMax, SERIES_COLORS } from "../components/charts";
+
+/** 每页显示多少台服务器：可以选的几档，第一档是默认值 */
+const PAGE_SIZES = [12, 20, 30, 50];
+/** 拖动卡片时，翻页条上可以放下的目标（页码）身上的属性 */
+const PAGE_DROP = "data-page-drop";
 
 export default function Servers() {
   const { servers, status, routes, loadServers, loadRoutes, params, openTerminal, openRoute, privacy, setPrivacy } = useApp();
@@ -108,6 +117,24 @@ export default function Servers() {
     return !kw || [s.name, s.host, s.group, s.os, s.notes, ...(s.tags ?? [])].join(" ").toLowerCase().includes(kw);
   });
   const online = servers.filter((s) => status[s.id]?.status === "online").length;
+
+  // 翻页：服务器多了以后一页放不下。每页多少台记在本机，下次打开还是这个设置
+  const [pageSize, setPageSize] = useState(() => {
+    const n = Number(localStorage.getItem("servers-page-size"));
+    return PAGE_SIZES.includes(n) ? n : PAGE_SIZES[0];
+  });
+  const [pageNo, setPageNo] = useState(1);
+  const pages = Math.max(1, Math.ceil(list.length / pageSize));
+  // 服务器被删除、换了筛选条件之后，原来的页码可能已经不存在了
+  const page = Math.min(pageNo, pages);
+  const shown = list.slice((page - 1) * pageSize, page * pageSize);
+  // 拖着卡片经过的页码（高亮它）
+  const [hoverPage, setHoverPage] = useState<number | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => setPageNo(1), [q, group]);
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [page, pageSize]);
 
   const test = async (s: Server) => {
     setTesting((t) => ({ ...t, [s.id]: true }));
@@ -155,8 +182,29 @@ export default function Servers() {
       void loadServers();
     });
   };
-  const sortable = useSortable({ ids: list.map((s) => s.id), onReorder: reorder });
-  const byId = new Map(list.map((s) => [s.id, s]));
+  // 拖到翻页条的页码上松手：移到那一页的最前面
+  const moveToPage = (id: string, target: string) => {
+    const to = Number(target);
+    const s = servers.find((x) => x.id === id);
+    if (!s || !to || to === page) return;
+    const ids = list.filter((x) => x.id !== id).map((x) => x.id);
+    ids.splice(Math.min((to - 1) * pageSize, ids.length), 0, id);
+    reorder(ids);
+    toast.ok(`已移到第 ${to} 页`, s.name);
+  };
+  const moveToEdge = (s: Server, first: boolean) => {
+    const rest = servers.filter((x) => x.id !== s.id).map((x) => x.id);
+    reorder(first ? [s.id, ...rest] : [...rest, s.id]);
+    toast.ok(first ? "已移到最前面" : "已移到最后面", s.name);
+  };
+  const sortable = useSortable({
+    ids: shown.map((s) => s.id),
+    onReorder: reorder,
+    dropAttr: PAGE_DROP,
+    onDropTo: moveToPage,
+    onHover: (target) => setHoverPage(target ? Number(target) : null),
+  });
+  const byId = new Map(shown.map((s) => [s.id, s]));
 
   const menu = (s: Server) => [
     { label: "编辑", icon: Pencil, onClick: () => setEditing(s) },
@@ -165,6 +213,14 @@ export default function Servers() {
     { label: "连接线路…", icon: Route, onClick: () => openRoute(s.id) },
     ...(routes[s.id] ? [{ label: "取消临时线路", icon: CircleX, onClick: () => void cancelRoute(s) }] : []),
     { label: "", onClick: () => {}, divider: true },
+    // 翻页之后拖不到别的页去：用这两项，或者把卡片拖到翻页条的页码上
+    ...(servers.length > 1
+      ? [
+          { label: "移到最前", icon: ArrowUpToLine, onClick: () => moveToEdge(s, true) },
+          { label: "移到最后", icon: ArrowDownToLine, onClick: () => moveToEdge(s, false) },
+          { label: "", onClick: () => {}, divider: true },
+        ]
+      : []),
     { label: "复制地址", icon: Copy, onClick: () => runtime.ClipboardSetText(`${s.username}@${s.host} -p ${s.port}`) },
     ...(s.hasPassword ? [{ label: "复制密码", icon: KeyRound, onClick: () => void copyPassword(s) }] : []),
     { label: "", onClick: () => {}, divider: true },
@@ -177,7 +233,7 @@ export default function Servers() {
     return (
       <Card className={cn("group flex w-full flex-col p-4 transition-[border-color,box-shadow] hover:border-line2 hover:shadow-lg", mode === "slot" && "invisible", mode === "ghost" && "h-full border-accent/40")}>
         <div className="flex items-start gap-3">
-          <ServerAvatar name={s.name} size={40} />
+          <ServerAvatar name={s.name} avatar={s.avatar} size={40} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <CopyText value={s.name} what="名称" className="text-[14px] font-semibold">
@@ -275,7 +331,7 @@ export default function Servers() {
           </>
         }
       />
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 @2xl:px-7 pb-8">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 @2xl:px-7 pb-8">
         {servers.length === 0 ? (
           <Card className="mt-2">
             <Empty
@@ -311,7 +367,11 @@ export default function Servers() {
                 }}
               </SortOverlay>
             </div>
-            {list.length > 1 && <div className="mt-4 text-center text-[12px] text-muted/80">按住卡片拖动可以调整先后顺序 · 点名称或地址可以复制</div>}
+            {list.length > 1 && (
+              <div className="mt-4 text-center text-[12px] text-muted/80">
+                按住卡片拖动可以调整先后顺序{pages > 1 && "，拖到下面的页码上可以移到那一页"} · 点名称或地址可以复制
+              </div>
+            )}
           </>
         ) : (
           <Card className="overflow-x-auto">
@@ -327,13 +387,13 @@ export default function Servers() {
                 </tr>
               </thead>
               <tbody>
-                {list.map((s) => {
+                {shown.map((s) => {
                   const st = status[s.id];
                   return (
                     <tr key={s.id} className="border-b border-line last:border-0 hover:bg-panel2/60">
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2.5">
-                          <ServerAvatar name={s.name} size={28} />
+                          <ServerAvatar name={s.name} avatar={s.avatar} size={28} />
                           <CopyText value={s.name} what="名称" className="font-medium">
                             {s.name}
                           </CopyText>
@@ -384,6 +444,26 @@ export default function Servers() {
           </Card>
         )}
       </div>
+      {/* 服务器比最小的一档还少时用不着翻页，不占地方 */}
+      {list.length > PAGE_SIZES[0] && (
+        <Pager
+          className="shrink-0 border-t border-line bg-bg2/60 px-4 py-2 @2xl:px-7"
+          page={page}
+          pageSize={pageSize}
+          total={list.length}
+          sizes={PAGE_SIZES}
+          unit="台"
+          onPage={setPageNo}
+          onPageSize={(n) => {
+            localStorage.setItem("servers-page-size", String(n));
+            // 换了每页的数量之后，尽量还停在原来看的那几台上
+            setPageNo(Math.floor(((page - 1) * pageSize) / n) + 1);
+            setPageSize(n);
+          }}
+          dropAttr={view === "grid" ? PAGE_DROP : undefined}
+          hover={hoverPage}
+        />
+      )}
       <ServerForm open={editing !== undefined} server={editing ?? null} onClose={() => setEditing(undefined)} />
       <ServerDetail server={detail} onClose={() => setDetail(null)} onEdit={(s) => setEditing(s)} />
     </div>
@@ -394,6 +474,8 @@ export default function Servers() {
 
 interface FormState {
   name: string;
+  /** 头像设置：空表示默认（名称缩写），"flag:US" 表示旗帜 */
+  avatar: string;
   host: string;
   port: number;
   username: string;
@@ -413,7 +495,7 @@ interface FormState {
 
 function ServerForm({ open, server, onClose }: { open: boolean; server: Server | null; onClose: () => void }) {
   const { keys, servers, loadServers, loadKeys, go, privacy } = useApp();
-  const empty: FormState = { name: "", host: "", port: 22, username: "root", authType: keys.length ? "key" : "password", keyId: keys[0]?.id ?? "", password: "", group: "", tags: [], jumpServerId: "", routeMode: "direct", proxy: emptyProxy, useSudo: false, sudoPassword: "", notes: "" };
+  const empty: FormState = { name: "", avatar: "", host: "", port: 22, username: "root", authType: keys.length ? "key" : "password", keyId: keys[0]?.id ?? "", password: "", group: "", tags: [], jumpServerId: "", routeMode: "direct", proxy: emptyProxy, useSudo: false, sudoPassword: "", notes: "" };
   const [f, setF] = useState<FormState>(empty);
   // 已保存的密码读出来了没有：读到了，输入框里就是完整的密码，清空表示删除
   const [secretsLoaded, setSecretsLoaded] = useState(false);
@@ -425,11 +507,14 @@ function ServerForm({ open, server, onClose }: { open: boolean; server: Server |
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
+  // 头像的选择面板是否展开
+  const [avatarOpen, setAvatarOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     void loadKeys();
     setResult(null);
+    setAvatarOpen(false);
     setSecretsLoaded(false);
     setTested(null);
     formFor.current = server?.id ?? "";
@@ -445,6 +530,7 @@ function ServerForm({ open, server, onClose }: { open: boolean; server: Server |
         .catch(() => {});
       setF({
         name: server.name,
+        avatar: server.avatar ?? "",
         host: server.host,
         port: server.port,
         username: server.username,
@@ -543,11 +629,14 @@ function ServerForm({ open, server, onClose }: { open: boolean; server: Server |
       }
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1.4fr_110px]">
+        <div className="grid grid-cols-[auto_1fr] gap-3 sm:grid-cols-[auto_1fr_1.4fr_110px]">
+          <Field label="头像">
+            <AvatarButton name={f.name || f.host} value={f.avatar} open={avatarOpen} onToggle={() => setAvatarOpen((v) => !v)} />
+          </Field>
           <Field label="名称">
             <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="例如 web-01" autoFocus />
           </Field>
-          <Field label="主机地址" required>
+          <Field label="主机地址" required className="col-span-2 sm:col-span-1">
             <Input
               mono
               value={f.host}
@@ -560,10 +649,11 @@ function ServerForm({ open, server, onClose }: { open: boolean; server: Server |
               onBlur={() => applyTarget(f.host, false)}
             />
           </Field>
-          <Field label="SSH 端口">
+          <Field label="SSH 端口" className="col-span-2 sm:col-span-1">
             <Input mono type="number" value={f.port} onChange={(e) => set("port", Number(e.target.value))} />
           </Field>
         </div>
+        {avatarOpen && <AvatarPanel name={f.name || f.host} value={f.avatar} guess={[f.name, f.group, ...f.tags].join(" ")} onChange={(v) => set("avatar", v)} onClose={() => setAvatarOpen(false)} />}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="用户名">
             <Input mono value={f.username} onChange={(e) => set("username", e.target.value)} placeholder="root" />
@@ -839,7 +929,7 @@ function ServerDetail({ server, onClose, onEdit }: { server: Server | null; onCl
       width={620}
       title={
         <span className="flex items-center gap-2.5">
-          <ServerAvatar name={server.name} size={28} />
+          <ServerAvatar name={server.name} avatar={server.avatar} size={28} />
           {server.name}
           <StatusDot status={st?.status} />
         </span>

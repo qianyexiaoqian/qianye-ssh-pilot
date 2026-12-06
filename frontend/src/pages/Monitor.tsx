@@ -87,7 +87,7 @@ const ServerCard = memo(function ServerCard({ server, online, interval, watching
   return (
     <Card className={cn("flex flex-col p-4 transition-colors hover:border-line2", !online && "opacity-70")}>
       <div className="flex items-center gap-3">
-        <ServerAvatar name={server.name} size={34} />
+        <ServerAvatar name={server.name} avatar={server.avatar} size={34} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-[13.5px] font-semibold">{server.name}</span>

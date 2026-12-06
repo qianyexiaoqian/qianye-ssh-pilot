@@ -1400,6 +1400,7 @@ export namespace main {
 	export class ServerInput {
 	    id: string;
 	    name: string;
+	    avatar: string;
 	    host: string;
 	    port: number;
 	    username: string;
@@ -1425,6 +1426,7 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
 	        this.name = source["name"];
+	        this.avatar = source["avatar"];
 	        this.host = source["host"];
 	        this.port = source["port"];
 	        this.username = source["username"];
@@ -2429,6 +2431,7 @@ export namespace store {
 	export class Server {
 	    id: string;
 	    name: string;
+	    avatar: string;
 	    host: string;
 	    port: number;
 	    username: string;
@@ -2462,6 +2465,7 @@ export namespace store {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
 	        this.name = source["name"];
+	        this.avatar = source["avatar"];
 	        this.host = source["host"];
 	        this.port = source["port"];
 	        this.username = source["username"];

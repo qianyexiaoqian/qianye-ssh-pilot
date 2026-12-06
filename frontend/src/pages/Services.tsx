@@ -94,7 +94,7 @@ export default function Services() {
           {servers.length === 0 && <div className="px-3 py-6 text-center text-[12.5px] text-muted">还没有服务器</div>}
           {servers.map((s) => (
             <button key={s.id} type="button" onClick={() => setSrv(s.id)} className={cn("flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left transition-colors", srv === s.id ? "bg-accent/12" : "hover:bg-panel2")}>
-              <ServerAvatar name={s.name} size={28} />
+              <ServerAvatar name={s.name} avatar={s.avatar} size={28} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13px] font-medium">{s.name}</div>
                 <ServerAddr server={s} user={false} port={false} className="block truncate font-mono text-[11px] text-muted" />

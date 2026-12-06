@@ -29,8 +29,10 @@ func (p *ProxyConfig) sanitized() *ProxyConfig {
 // Server 是一台受管的 SSH 服务器。Password / SudoPassword 只在后端与磁盘（加密）中存在，
 // 列表返回给前端前会通过 Sanitized 清空；界面要显示或复制密码时单独读取。
 type Server struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Avatar 是服务器的头像：空表示默认（名称缩写），"flag:US" 表示用这个国家或地区的旗帜。
+	Avatar       string   `json:"avatar"`
 	Host         string   `json:"host"`
 	Port         int      `json:"port"`
 	Username     string   `json:"username"`

@@ -59,7 +59,7 @@ export default function FilesLauncher() {
                   title={opened ? "窗口已经打开，点击切换到那个窗口" : "在独立窗口里打开这台服务器的文件管理"}
                   className="card flex items-center gap-3 p-3.5 text-left transition-colors hover:border-accent/40"
                 >
-                  <ServerAvatar name={s.name} size={36} />
+                  <ServerAvatar name={s.name} avatar={s.avatar} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-[13.5px] font-medium">{s.name}</span>

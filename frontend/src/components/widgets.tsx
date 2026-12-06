@@ -17,6 +17,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Check, Copy, Play, Search, Server as ServerIcon, Zap } from "lucide-react";
 import { runtime, type Server } from "../lib/api";
+import { flagOf, flagURL, regionName } from "../lib/flags";
 import { cn, hueOf, initials } from "../lib/format";
 import { useQuick } from "../lib/quick";
 import { toast, useApp } from "../lib/store";
@@ -24,7 +25,17 @@ import { CopyButton, StatusDot } from "./ui";
 
 // ---- 服务器头像 ----
 
-export function ServerAvatar({ name, size = 32, className }: { name: string; size?: number; className?: string }) {
+/** avatar 是服务器的头像设置：空表示默认（名称缩写配一个按名称算出来的颜色），"flag:US" 表示用旗帜 */
+export function ServerAvatar({ name, avatar, size = 32, className }: { name: string; avatar?: string; size?: number; className?: string }) {
+  const flag = flagOf(avatar);
+  if (flag) {
+    return (
+      // 加一圈很淡的描边：白底的旗帜（例如日本）放在浅色背景上不至于看不出边界
+      <div className={cn("shrink-0 overflow-hidden rounded-[10px] outline-1 -outline-offset-1 outline-line2", className)} style={{ width: size, height: size }} title={regionName(flag)} data-avatar-flag={flag}>
+        <img src={flagURL(flag)} alt="" draggable={false} className="h-full w-full object-cover" />
+      </div>
+    );
+  }
   const h = hueOf(name);
   return (
     <div

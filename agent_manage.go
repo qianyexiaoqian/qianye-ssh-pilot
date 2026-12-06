@@ -64,7 +64,7 @@ func (a *App) findKey(ref string) (KeyView, error) {
 
 // serverInputOf 把已保存的服务器还原成保存时的输入，用于只修改其中几项。密码留空表示沿用已保存的。
 func serverInputOf(s store.Server) ServerInput {
-	in := ServerInput{ID: s.ID, Name: s.Name, Host: s.Host, Port: s.Port, Username: s.Username, AuthType: s.AuthType, KeyID: s.KeyID,
+	in := ServerInput{ID: s.ID, Name: s.Name, Avatar: s.Avatar, Host: s.Host, Port: s.Port, Username: s.Username, AuthType: s.AuthType, KeyID: s.KeyID,
 		Group: s.Group, Tags: slices.Clone(s.Tags), JumpServerID: s.JumpServerID, UseSudo: s.UseSudo, Notes: s.Notes}
 	if s.Proxy != nil && s.JumpServerID == "" {
 		in.Proxy = ProxyInput{Type: s.Proxy.Type, Host: s.Proxy.Host, Port: s.Proxy.Port, Username: s.Proxy.Username, KeepPassword: true}
@@ -86,9 +86,9 @@ func (a *App) manageTools() []*agent.Tool {
 	return []*agent.Tool{
 		{
 			Name: "save_server",
-			Description: "把一台服务器添加到程序里，或修改已有服务器的信息（名称、分组、标签、备注、地址、端口、用户、登录方式、sudo、跳板机）。" +
-				"用户给出 IP / 域名和登录信息让你“加进来”，或让你整理分组、打标签、改名、写备注时调用，不要让用户自己去「服务器」页填写。\n" +
-				"- 修改已有的服务器：server 填它的名称或 ID，只写要改的项，其余保持不变。只改名称、分组、标签、备注不需要批准。\n" +
+			Description: "把一台服务器添加到程序里，或修改已有服务器的信息（名称、分组、标签、备注、头像旗帜、地址、端口、用户、登录方式、sudo、跳板机）。" +
+				"用户给出 IP / 域名和登录信息让你“加进来”，或让你整理分组、打标签、改名、写备注、按所在地设置旗帜头像时调用，不要让用户自己去「服务器」页填写。\n" +
+				"- 修改已有的服务器：server 填它的名称或 ID，只写要改的项，其余保持不变。只改名称、分组、标签、备注、旗帜不需要批准。\n" +
 				"- 新增：至少要有 host；登录方式二选一——password（用户在对话里给出的密码）或 key（密钥库里私钥的名称，用 list_keys 查看）。用户没有给密码、也没说用哪把密钥时先问清楚，不要猜。\n" +
 				"- 新增和改动连接信息需要用户批准，保存后会自动测试连接并把结果告诉你。\n" +
 				"- 不能删除服务器：需要删除时请用户在「服务器」页卡片右上角的菜单里操作。",
@@ -103,6 +103,7 @@ func (a *App) manageTools() []*agent.Tool {
 				"group":       agent.Str("分组；填空字符串表示移出分组"),
 				"tags":        agent.StrArray("标签（整体替换）"),
 				"notes":       agent.Str("备注：这台服务器的用途、注意事项"),
+				"flag":        agent.Str("用哪个国家或地区的旗帜当头像：两位代码，例如 US、JP、HK、SG、DE；填空字符串表示恢复默认头像（名称缩写）"),
 				"use_sudo":    map[string]any{"type": "boolean", "description": "非 root 用户执行特权操作时是否通过 sudo 提权"},
 				"jump_server": agent.Str("经哪台已添加的服务器中转连接（名称或 ID）；填空字符串表示直连"),
 			}),
@@ -118,6 +119,7 @@ func (a *App) manageTools() []*agent.Tool {
 					Group      *string   `json:"group"`
 					Tags       *[]string `json:"tags"`
 					Notes      *string   `json:"notes"`
+					Flag       *string   `json:"flag"`
 					UseSudo    *bool     `json:"use_sudo"`
 					JumpServer *string   `json:"jump_server"`
 				}
@@ -231,6 +233,25 @@ func (a *App) manageTools() []*agent.Tool {
 					in.Notes = strings.TrimSpace(*arg.Notes)
 				}
 				set("备注", before.Notes, in.Notes, false)
+				if arg.Flag != nil {
+					in.Avatar = ""
+					if code := strings.TrimSpace(*arg.Flag); code != "" {
+						avatar, err := normalizeAvatar("flag:" + code)
+						if err != nil {
+							return nil, err
+						}
+						in.Avatar = avatar
+					}
+				}
+				avatarLabel := func(v string) string {
+					if v == "" {
+						return "默认"
+					}
+					return strings.TrimPrefix(v, "flag:") + " 的旗帜"
+				}
+				if before.Avatar != in.Avatar {
+					set("头像", avatarLabel(before.Avatar), avatarLabel(in.Avatar), false)
+				}
 				if arg.UseSudo != nil {
 					in.UseSudo = *arg.UseSudo
 				}

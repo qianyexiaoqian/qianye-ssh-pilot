@@ -13,7 +13,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, CircleAlert, CircleCheck, Copy, Eye, EyeOff, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Copy, Eye, EyeOff, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { cn } from "../lib/format";
 import { runtime } from "../lib/api";
 
@@ -373,6 +373,98 @@ export function PageHeader({ title, description, icon: Icon, actions }: { title:
         </div>
       </div>
       {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+// ---- 翻页 ----
+
+/** 要显示的页码：不超过 7 页时全部显示；更多时只留首页、末页、当前页和它前后各一页，断开的地方用 0 表示省略号 */
+function pageWindow(page: number, pages: number): number[] {
+  const out: number[] = [];
+  let last = 0;
+  for (let p = 1; p <= pages; p++) {
+    if (pages > 7 && p !== 1 && p !== pages && Math.abs(p - page) > 1) continue;
+    if (p - last > 1) out.push(0);
+    out.push(p);
+    last = p;
+  }
+  return out;
+}
+
+/**
+ * 翻页条：共多少、上一页 / 页码 / 下一页、每页多少。
+ * dropAttr 不为空时，页码和上一页 / 下一页按钮身上带着这个属性（值是页码），可以当作拖放的目标（把一项拖到另一页）；
+ * hover 是拖动时指针停着的那一页，用来高亮。
+ */
+export function Pager({
+  page,
+  pageSize,
+  total,
+  sizes,
+  unit = "条",
+  onPage,
+  onPageSize,
+  dropAttr,
+  hover,
+  className,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  sizes: number[];
+  unit?: string;
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
+  dropAttr?: string;
+  hover?: number | null;
+  className?: string;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const from = Math.min(total, (page - 1) * pageSize + 1);
+  const to = Math.min(total, page * pageSize);
+  const drop = (p: number) => (dropAttr && p !== page && p >= 1 && p <= pages ? { [dropAttr]: String(p) } : {});
+  const btn = "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg px-1.5 text-[12.5px] tabular-nums transition-colors disabled:pointer-events-none disabled:opacity-35";
+  const lit = "bg-accent/25 text-fg ring-1 ring-accent/60";
+  return (
+    <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5", className)} data-pager>
+      <span className="text-[12px] text-muted tabular-nums">
+        共 {total} {unit} · 第 {from}–{to} {unit}
+      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        <button type="button" title="上一页" disabled={page <= 1} onClick={() => onPage(page - 1)} {...drop(page - 1)} className={cn(btn, "text-fg2 hover:bg-panel3")}>
+          <ChevronLeft size={15} />
+        </button>
+        {pageWindow(page, pages).map((p, i) =>
+          p === 0 ? (
+            <span key={`gap-${i}`} className="px-0.5 text-[12px] text-muted">
+              …
+            </span>
+          ) : (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onPage(p)}
+              aria-current={p === page ? "page" : undefined}
+              data-page={p}
+              {...drop(p)}
+              className={cn(btn, p === page ? "bg-accent/15 font-medium text-accent" : "text-fg2 hover:bg-panel3", hover === p && lit)}
+            >
+              {p}
+            </button>
+          ),
+        )}
+        <button type="button" title="下一页" disabled={page >= pages} onClick={() => onPage(page + 1)} {...drop(page + 1)} className={cn(btn, "text-fg2 hover:bg-panel3")}>
+          <ChevronRight size={15} />
+        </button>
+        <select value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))} title="每页显示多少" data-page-size className="ml-2 h-7 shrink-0 rounded-lg border border-line2 bg-bg2 px-1.5 text-[12px] text-fg2 outline-none focus:border-accent/60">
+          {sizes.map((n) => (
+            <option key={n} value={n}>
+              {n} {unit}/页
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }

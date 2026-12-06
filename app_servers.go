@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -14,8 +15,10 @@ import (
 )
 
 type ServerInput struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Avatar：空表示默认头像（名称缩写），"flag:US" 表示用国家或地区的旗帜
+	Avatar        string   `json:"avatar"`
 	Host          string   `json:"host"`
 	Port          int      `json:"port"`
 	Username      string   `json:"username"`
@@ -36,7 +39,26 @@ type ServerInput struct {
 	OS string `json:"os"`
 }
 
+var avatarFlagRe = regexp.MustCompile(`^flag:[A-Za-z]{2}$`)
+
+// normalizeAvatar 检查并整理头像设置：目前只有默认头像（空）和旗帜（flag: 加两位国家或地区代码，统一成大写）。
+func normalizeAvatar(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", nil
+	}
+	if !avatarFlagRe.MatchString(v) {
+		return "", errors.New("头像设置无效：旗帜要写成两位国家或地区代码，例如 US、JP、HK")
+	}
+	return "flag:" + strings.ToUpper(v[len("flag:"):]), nil
+}
+
 func (in *ServerInput) normalize() error {
+	avatar, err := normalizeAvatar(in.Avatar)
+	if err != nil {
+		return err
+	}
+	in.Avatar = avatar
 	in.Host = strings.TrimSpace(in.Host)
 	in.Name = strings.TrimSpace(in.Name)
 	in.Username = strings.TrimSpace(in.Username)
@@ -125,6 +147,7 @@ func (a *App) SaveServer(in ServerInput) (store.Server, error) {
 			s.OS = in.OS
 		}
 		s.Name, s.Host, s.Port, s.Username = in.Name, in.Host, in.Port, in.Username
+		s.Avatar = in.Avatar
 		s.AuthType, s.KeyID, s.Group, s.Tags = in.AuthType, in.KeyID, in.Group, in.Tags
 		s.JumpServerID, s.UseSudo, s.Notes = in.JumpServerID, in.UseSudo, in.Notes
 		s.Proxy = proxy

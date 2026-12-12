@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { api } from "./api";
 import { toast, useApp } from "./store";
 
-export type TermSide = "ai" | "quick" | null;
+export type TermSide = "ai" | "quick" | "info" | null;
 
 interface TermUIState {
   /** 终端右侧打开的面板 */
@@ -19,7 +19,7 @@ interface TermUIState {
 
 const initialSide = (): TermSide => {
   const v = localStorage.getItem("term-side");
-  if (v === "ai" || v === "quick") return v;
+  if (v === "ai" || v === "quick" || v === "info") return v;
   if (v === "none") return null;
   // 旧版本只有快捷命令面板的开关
   return localStorage.getItem("quick-panel") === "closed" ? null : "quick";

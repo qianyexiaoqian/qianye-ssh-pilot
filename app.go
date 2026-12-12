@@ -23,7 +23,7 @@ import (
 	"sshpilot/internal/store"
 )
 
-const AppVersion = "1.9.0"
+const AppVersion = "1.10.0"
 
 type ServerStatus struct {
 	Status    string `json:"status"` // online | offline | unknown
@@ -48,6 +48,10 @@ type App struct {
 
 	runsMu     sync.Mutex
 	runCancels map[string]context.CancelFunc
+
+	// infoFull 记着每台服务器最近一次完整采集的系统信息：之后每隔几秒的刷新只采集经常变化的部分，其余沿用这里的
+	infoMu   sync.Mutex
+	infoFull map[string]*ops.ServerInfo
 
 	statusMu sync.RWMutex
 	status   map[string]ServerStatus

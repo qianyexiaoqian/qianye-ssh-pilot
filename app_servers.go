@@ -182,6 +182,7 @@ func (a *App) SaveServer(in ServerInput) (store.Server, error) {
 	}
 	a.pool.Invalidate(saved.ID)
 	a.forgetOwners(saved.ID)
+	a.forgetInfo(saved.ID)
 	a.monitor.unblock(saved.ID)
 	a.forgetOSAttempt(saved.ID)
 	a.RefreshStatus()
@@ -306,6 +307,7 @@ func (a *App) DeleteServer(id string) error {
 	})
 	a.pool.Invalidate(id)
 	a.forgetOwners(id)
+	a.forgetInfo(id)
 	a.monitor.forget(id)
 	a.dropRoutesVia(id)
 	return err
@@ -483,7 +485,42 @@ func (a *App) GetServerInfo(id string) (*ops.ServerInfo, error) {
 	if info.OS != "" {
 		a.setServerOS(id, info.OS)
 	}
+	a.infoMu.Lock()
+	if a.infoFull == nil {
+		a.infoFull = map[string]*ops.ServerInfo{}
+	}
+	a.infoFull[id] = info
+	a.infoMu.Unlock()
 	return info, nil
+}
+
+// infoFullFor 是完整采集的结果可以沿用多久：主机名、系统版本、失败的服务这些很少变化。
+const infoFullFor = 2 * time.Minute
+
+// GetServerLive 返回服务器当前的系统信息，供终端旁边的「服务器信息」面板每隔几秒刷新一次。
+// 只在服务器上采集经常变化的部分（负载、内存、CPU、网卡、磁盘、进程），其余沿用最近一次完整采集的结果；
+// 还没有完整采集过、或者那一次已经太旧时，做一次完整采集。
+func (a *App) GetServerLive(id string) (*ops.ServerInfo, error) {
+	a.infoMu.Lock()
+	full := a.infoFull[id]
+	a.infoMu.Unlock()
+	if full == nil || time.Since(time.UnixMilli(full.CollectedAt)) > infoFullFor {
+		return a.GetServerInfo(id)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	live, err := ops.CollectLive(ctx, a.pool, id)
+	if err != nil {
+		return nil, err
+	}
+	return ops.MergeLive(full, live), nil
+}
+
+// forgetInfo 丢掉记着的系统信息（服务器的地址改了、或者被删除了）。
+func (a *App) forgetInfo(id string) {
+	a.infoMu.Lock()
+	delete(a.infoFull, id)
+	a.infoMu.Unlock()
 }
 
 // ---- 终端 ----

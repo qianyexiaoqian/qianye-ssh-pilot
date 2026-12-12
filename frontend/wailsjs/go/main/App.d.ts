@@ -138,6 +138,8 @@ export function GetRun(arg1:string):Promise<store.RunRecord>;
 
 export function GetServerInfo(arg1:string):Promise<ops.ServerInfo>;
 
+export function GetServerLive(arg1:string):Promise<ops.ServerInfo>;
+
 export function GetServerSecrets(arg1:string):Promise<main.ServerSecrets>;
 
 export function GetSettings():Promise<store.Settings>;

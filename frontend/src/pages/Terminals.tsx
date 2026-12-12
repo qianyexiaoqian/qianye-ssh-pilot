@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { Bot, FolderOpen, LoaderCircle, Minus, Plus, RefreshCw, Route, Search, SquareTerminal, X, Zap } from "lucide-react";
+import { Bot, FolderOpen, Gauge, LoaderCircle, Minus, Plus, RefreshCw, Route, Search, SquareTerminal, X, Zap } from "lucide-react";
 import { api } from "../lib/api";
 import { cn } from "../lib/format";
 import { useOpsAgent } from "../lib/agent";
@@ -11,6 +11,7 @@ import { ServerAddr, ServerAvatar } from "../components/widgets";
 import { XTermView } from "../components/XTermView";
 import { QuickPanel } from "../components/QuickCommands";
 import { OPS_MIN_W, OpsPanel } from "../components/OpsPanel";
+import { INFO_W, InfoPanel } from "../components/InfoPanel";
 
 // 侧边面板和终端并排时，终端至少保留这么宽（约 60 列）。放不下就让面板盖在终端上面，而不是把终端挤窄：
 // 终端太窄时命令和提示符会折成好几行，之后再变宽，Shell 重画命令行时很容易错位。
@@ -65,7 +66,7 @@ export default function Terminals() {
   const [picker, setPicker] = useState(false);
   const [rowRef, rowW] = useWidth<HTMLDivElement>();
   // 放得下「面板 + 最小宽度的终端」时并排显示，否则面板盖在终端上面
-  const docked = rowW >= (side === "quick" ? QUICK_W : OPS_MIN_W) + MIN_TERM_W;
+  const docked = rowW >= (side === "quick" ? QUICK_W : side === "info" ? INFO_W : OPS_MIN_W) + MIN_TERM_W;
   const active = terms.find((t) => t.key === activeTerm) ?? terms[0];
   // 每台服务器上「AI 运维」对话的状态，显示在终端标签上
   const aiState = useOpsAgent((s) => {
@@ -187,7 +188,7 @@ export default function Terminals() {
   };
 
   // 工具栏按钮：窗口较窄时只显示图标
-  const label = (text: string) => <span className="hidden @[720px]/term:inline">{text}</span>;
+  const label = (text: string) => <span className="hidden @[840px]/term:inline">{text}</span>;
 
   return (
     <div className="@container/term flex h-full flex-col">
@@ -237,6 +238,9 @@ export default function Terminals() {
           <Button size="sm" variant="ghost" icon={FolderOpen} onClick={() => active && void openFilesWindow(active.serverId)} title="在独立窗口里打开这台服务器的文件管理（上传、下载、在线编辑，支持拖拽上传）">
             {label("文件")}
           </Button>
+          <Button size="sm" variant={side === "info" ? "soft" : "ghost"} icon={Gauge} onClick={() => toggleSide("info")} title="显示 / 收起这台服务器的运行情况：负载、CPU、内存、进程、网络、磁盘" data-info-button>
+            {label("服务器信息")}
+          </Button>
           <Button size="sm" variant={side === "ai" ? "soft" : "ghost"} icon={Bot} onClick={() => toggleSide("ai")} title="和 AI 对话，让它帮你操作当前这台服务器">
             {label("AI 运维")}
           </Button>
@@ -264,7 +268,13 @@ export default function Terminals() {
         {/* 右侧面板：窗口够宽时并排显示，窗口较窄时盖在终端上面 */}
         {side && (
           <div className={cn("flex max-w-full justify-end", !docked && "absolute inset-y-0 right-0 z-10 shadow-2xl @max-[560px]/term:left-0")} data-side-docked={docked}>
-            {side === "quick" ? <QuickPanel onClose={() => setSide(null)} /> : <OpsPanel tab={active} onClose={() => setSide(null)} maxWidth={docked ? rowW - MIN_TERM_W : undefined} />}
+            {side === "quick" ? (
+              <QuickPanel onClose={() => setSide(null)} />
+            ) : side === "info" ? (
+              <InfoPanel tab={active} onClose={() => setSide(null)} />
+            ) : (
+              <OpsPanel tab={active} onClose={() => setSide(null)} maxWidth={docked ? rowW - MIN_TERM_W : undefined} />
+            )}
           </div>
         )}
       </div>

@@ -1653,12 +1653,40 @@ export namespace ops {
 	        this.prompt = source["prompt"];
 	    }
 	}
+	export class CPUTimes {
+	    user: number;
+	    nice: number;
+	    system: number;
+	    idle: number;
+	    ioWait: number;
+	    irq: number;
+	    softIrq: number;
+	    steal: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new CPUTimes(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.user = source["user"];
+	        this.nice = source["nice"];
+	        this.system = source["system"];
+	        this.idle = source["idle"];
+	        this.ioWait = source["ioWait"];
+	        this.irq = source["irq"];
+	        this.softIrq = source["softIrq"];
+	        this.steal = source["steal"];
+	    }
+	}
 	export class DiskInfo {
 	    mount: string;
 	    device: string;
 	    size: number;
 	    used: number;
 	    usePct: number;
+	    avail: number;
+	    fsType: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new DiskInfo(source);
@@ -1671,6 +1699,8 @@ export namespace ops {
 	        this.size = source["size"];
 	        this.used = source["used"];
 	        this.usePct = source["usePct"];
+	        this.avail = source["avail"];
+	        this.fsType = source["fsType"];
 	    }
 	}
 	export class Finding {
@@ -1719,11 +1749,34 @@ export namespace ops {
 		    return a;
 		}
 	}
+	export class NetInfo {
+	    name: string;
+	    rx: number;
+	    tx: number;
+	    rxRate: number;
+	    txRate: number;
+	    virtual: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new NetInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.rx = source["rx"];
+	        this.tx = source["tx"];
+	        this.rxRate = source["rxRate"];
+	        this.txRate = source["txRate"];
+	        this.virtual = source["virtual"];
+	    }
+	}
 	export class ProcInfo {
 	    pid: number;
 	    command: string;
 	    cpu: number;
 	    mem: number;
+	    rss: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProcInfo(source);
@@ -1735,6 +1788,7 @@ export namespace ops {
 	        this.command = source["command"];
 	        this.cpu = source["cpu"];
 	        this.mem = source["mem"];
+	        this.rss = source["rss"];
 	    }
 	}
 	export class ServerInfo {
@@ -1743,20 +1797,29 @@ export namespace ops {
 	    kernel: string;
 	    arch: string;
 	    cpuModel: string;
+	    cpuMhz: number;
+	    cpuCache: string;
+	    bogoMips: number;
 	    cpus: number;
 	    cpuUsage: number;
+	    cpuTimes: CPUTimes;
 	    uptime: number;
 	    load: number[];
 	    memTotal: number;
 	    memAvailable: number;
+	    memFree: number;
+	    memCache: number;
 	    swapTotal: number;
 	    swapFree: number;
 	    disks: DiskInfo[];
+	    mounts: DiskInfo[];
+	    nets: NetInfo[];
 	    ips: string[];
 	    failedUnits: string[];
 	    procs: number;
 	    users: number;
 	    topProcs: ProcInfo[];
+	    topMem: ProcInfo[];
 	    collectedAt: number;
 	
 	    static createFrom(source: any = {}) {
@@ -1770,20 +1833,29 @@ export namespace ops {
 	        this.kernel = source["kernel"];
 	        this.arch = source["arch"];
 	        this.cpuModel = source["cpuModel"];
+	        this.cpuMhz = source["cpuMhz"];
+	        this.cpuCache = source["cpuCache"];
+	        this.bogoMips = source["bogoMips"];
 	        this.cpus = source["cpus"];
 	        this.cpuUsage = source["cpuUsage"];
+	        this.cpuTimes = this.convertValues(source["cpuTimes"], CPUTimes);
 	        this.uptime = source["uptime"];
 	        this.load = source["load"];
 	        this.memTotal = source["memTotal"];
 	        this.memAvailable = source["memAvailable"];
+	        this.memFree = source["memFree"];
+	        this.memCache = source["memCache"];
 	        this.swapTotal = source["swapTotal"];
 	        this.swapFree = source["swapFree"];
 	        this.disks = this.convertValues(source["disks"], DiskInfo);
+	        this.mounts = this.convertValues(source["mounts"], DiskInfo);
+	        this.nets = this.convertValues(source["nets"], NetInfo);
 	        this.ips = source["ips"];
 	        this.failedUnits = source["failedUnits"];
 	        this.procs = source["procs"];
 	        this.users = source["users"];
 	        this.topProcs = this.convertValues(source["topProcs"], ProcInfo);
+	        this.topMem = this.convertValues(source["topMem"], ProcInfo);
 	        this.collectedAt = source["collectedAt"];
 	    }
 	

@@ -266,6 +266,10 @@ export function GetServerInfo(arg1) {
   return window['go']['main']['App']['GetServerInfo'](arg1);
 }
 
+export function GetServerLive(arg1) {
+  return window['go']['main']['App']['GetServerLive'](arg1);
+}
+
 export function GetServerSecrets(arg1) {
   return window['go']['main']['App']['GetServerSecrets'](arg1);
 }
